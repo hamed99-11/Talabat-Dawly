@@ -1,0 +1,733 @@
+name: Build Talabat Dawly APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android
+        uses: android-actions/setup-android@v3
+
+      - name: Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install packages
+        run: |
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install @capacitor/cli@7
+          npm install @capacitor/filesystem@7 @capacitor/share@7
+          npm install esbuild
+          mkdir -p www
+
+      - name: Create application
+        run: |
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.talabatdawly.manager",
+            "appName": "طلبات دولي",
+            "webDir": "www"
+          }
+          EOF
+
+          cat > www/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="ar" dir="rtl">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport"
+          content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <title>طلبات دولي</title>
+
+          <style>
+          *{
+            box-sizing:border-box;
+            font-family:Tahoma,Arial,sans-serif;
+          }
+
+          body{
+            margin:0;
+            background:#100e1c;
+            color:#fff;
+            padding:24px 16px 100px;
+          }
+
+          header{
+            background:linear-gradient(135deg,#7024d8,#452097);
+            padding:22px;
+            border-radius:23px;
+            margin-bottom:18px;
+          }
+
+          header h1{
+            font-size:26px;
+            margin:0;
+          }
+
+          header p{
+            color:#e3d4ff;
+            font-size:13px;
+          }
+
+          .grid{
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:12px;
+          }
+
+          .card{
+            padding:17px;
+            border-radius:18px;
+            background:#211b34;
+            border:1px solid #382b51;
+            margin-bottom:12px;
+          }
+
+          .card small{
+            color:#c5badc;
+          }
+
+          .value{
+            font-size:21px;
+            color:#b99aff;
+            font-weight:bold;
+            margin-top:12px;
+            overflow-wrap:anywhere;
+          }
+
+          .green{
+            color:#39e7aa;
+          }
+
+          button{
+            background:#7c3aed;
+            color:white;
+            border:none;
+            border-radius:13px;
+            padding:14px;
+            font-size:15px;
+            cursor:pointer;
+            margin:5px 0;
+            width:100%;
+          }
+
+          button:active{
+            opacity:.7;
+          }
+
+          input,select{
+            width:100%;
+            border:1px solid #44365e;
+            border-radius:13px;
+            padding:15px;
+            margin:7px 0 14px;
+            background:#201a30;
+            color:white;
+            font-size:16px;
+          }
+
+          nav{
+            position:fixed;
+            bottom:0;
+            right:0;
+            left:0;
+            background:#20192f;
+            display:flex;
+            padding:9px 5px;
+            padding-bottom:max(12px,env(safe-area-inset-bottom));
+            border-top:1px solid #45325e;
+          }
+
+          nav button{
+            background:transparent;
+            font-size:12px;
+            padding:8px 3px;
+            flex:1;
+            margin:0;
+          }
+
+          nav span{
+            display:block;
+            font-size:23px;
+            margin-bottom:6px;
+          }
+
+          .danger{
+            background:#992d49;
+          }
+
+          .success{
+            background:#087c60;
+          }
+
+          .muted{
+            color:#a9a0bf;
+            font-size:13px;
+            line-height:1.8;
+          }
+
+          h2{
+            font-size:20px;
+          }
+
+          .price{
+            font-size:28px;
+            text-align:center;
+            font-weight:bold;
+            color:#43e6ac;
+            padding:20px;
+          }
+
+          .row{
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:8px;
+          }
+
+          .badge{
+            background:#ffffff24;
+            padding:6px 12px;
+            border-radius:20px;
+            font-size:11px;
+          }
+
+          .compact{
+            width:auto;
+            padding:8px 14px;
+            font-size:13px;
+          }
+          </style>
+          </head>
+
+          <body>
+
+          <header>
+            <div class="row">
+              <h1>🛵 طلبات دولي</h1>
+              <span class="badge">V1.0</span>
+            </div>
+            <p>Talabat Dawly Manager</p>
+            <div class="muted" style="color:#eee">
+              نسخة تجريبية • تخزين محلي
+            </div>
+          </header>
+
+          <main id="app"></main>
+
+          <nav>
+            <button onclick="home()">
+              <span>🏠</span>الرئيسية
+            </button>
+            <button onclick="orders()">
+              <span>📦</span>الطلبات
+            </button>
+            <button onclick="addOrder()">
+              <span>➕</span>تسجيل
+            </button>
+            <button onclick="finance()">
+              <span>💰</span>المالية
+            </button>
+            <button onclick="settings()">
+              <span>⚙️</span>الإدارة
+            </button>
+          </nav>
+
+          <script src="app.js"></script>
+          </body>
+          </html>
+          EOF
+
+          cat > source.js <<'EOF'
+          import { Filesystem, Directory, Encoding }
+            from '@capacitor/filesystem';
+          import { Share } from '@capacitor/share';
+
+          const app = document.getElementById('app');
+
+          const db = JSON.parse(
+            localStorage.getItem('dawly-v1') || 'null'
+          ) || {
+            drivers:[],
+            restaurants:[],
+            zones:[],
+            deliveries:[]
+          };
+
+          function save(){
+            localStorage.setItem(
+              'dawly-v1',
+              JSON.stringify(db)
+            );
+          }
+
+          function escapeText(value){
+            const el=document.createElement('div');
+            el.textContent=String(value??'');
+            return el.innerHTML;
+          }
+
+          function money(n){
+            return (n/1000).toFixed(3)+' د.ل';
+          }
+
+          function active(){
+            return db.deliveries.filter(x=>!x.deleted);
+          }
+
+          function calc(rows){
+            const total=rows.reduce((s,x)=>s+x.price,0);
+            const commission=Math.round(total*20/100);
+            const programmer=Math.round(total*5/100);
+
+            return {
+              total,
+              commission,
+              programmer,
+              company:commission-programmer,
+              driver:total-commission
+            };
+          }
+
+          function card(title,value,green=false){
+            return `<div class="card">
+              <small>${title}</small>
+              <div class="value ${green?'green':''}">
+                ${value}
+              </div>
+            </div>`;
+          }
+
+          function home(){
+            const rows=active();
+            const c=calc(rows);
+
+            let ranking=db.drivers.map(name=>({
+              name,
+              count:rows.filter(x=>x.driver===name).length
+            })).sort((a,b)=>b.count-a.count);
+
+            app.innerHTML=`
+              <h2>مرحباً بك 👋</h2>
+
+              <div class="grid">
+                ${card('📦 التوصيلات',rows.length)}
+                ${card('💰 الإيرادات',money(c.total),true)}
+                ${card('🏢 عمولة الشركة',money(c.commission))}
+                ${card('📈 صافي الشركة',money(c.company),true)}
+                ${card('🛵 صافي المناديب',money(c.driver))}
+                ${card('👨‍💻 المبرمج',money(c.programmer))}
+              </div>
+
+              <button onclick="addOrder()">
+                ➕ تسجيل توصيلة جديدة
+              </button>
+
+              <h2>🏆 ترتيب المناديب</h2>
+
+              ${ranking.map((x,i)=>`
+                <div class="card row">
+                  <b>${i+1}. ${escapeText(x.name)}</b>
+                  <span>${x.count} طلب</span>
+                </div>
+              `).join('')||`
+                <p class="muted">
+                  أضف المناديب والمطاعم والمناطق من الإدارة.
+                </p>
+              `}
+            `;
+          }
+
+          function addOrder(){
+            if(!db.drivers.length ||
+               !db.restaurants.length ||
+               !db.zones.length){
+
+              app.innerHTML=`
+                <div class="card">
+                  يجب إضافة مندوب ومطعم ومنطقة أولاً.
+                </div>
+                <button onclick="settings()">
+                  فتح الإدارة
+                </button>`;
+              return;
+            }
+
+            app.innerHTML=`
+              <h2>📦 تسجيل توصيلة</h2>
+              <div class="card">
+
+              <label>المندوب</label>
+              <select id="driver">
+                ${db.drivers.map((x,i)=>
+                  `<option value="${i}">
+                    ${escapeText(x)}
+                  </option>`
+                ).join('')}
+              </select>
+
+              <label>المطعم</label>
+              <select id="restaurant">
+                ${db.restaurants.map((x,i)=>
+                  `<option value="${i}">
+                    ${escapeText(x)}
+                  </option>`
+                ).join('')}
+              </select>
+
+              <label>المنطقة</label>
+              <select id="zone" onchange="showPrice()">
+                ${db.zones.map((x,i)=>
+                  `<option value="${i}">
+                    ${escapeText(x.name)}
+                  </option>`
+                ).join('')}
+              </select>
+
+              <label>رقم هاتف الزبون (اختياري)</label>
+              <input id="phone" type="tel"
+                maxlength="20" placeholder="09xxxxxxxx">
+
+              <div id="price" class="price"></div>
+
+              <button class="success" onclick="saveOrder()">
+                ✓ حفظ التوصيلة
+              </button>
+
+              </div>
+            `;
+
+            showPrice();
+          }
+
+          function showPrice(){
+            const i=document.getElementById('zone').value;
+            document.getElementById('price').textContent=
+              money(db.zones[i].price);
+          }
+
+          function saveOrder(){
+            const val=id=>document.getElementById(id).value;
+            const z=db.zones[val('zone')];
+
+            db.deliveries.unshift({
+              id:crypto.randomUUID(),
+              driver:db.drivers[val('driver')],
+              restaurant:db.restaurants[val('restaurant')],
+              zone:z.name,
+              price:z.price,
+              phone:val('phone').trim(),
+              date:new Date().toISOString(),
+              deleted:false
+            });
+
+            save();
+            home();
+          }
+
+          function orders(trash=false){
+            app.innerHTML=`
+              <h2>${trash?'🗑️ المحذوفات':'📦 التوصيلات'}</h2>
+
+              <button onclick="orders(${!trash})">
+                ${trash?'عرض التوصيلات':'سلة المحذوفات'}
+              </button>
+
+              <input id="search"
+                placeholder="بحث عن مندوب أو مطعم أو هاتف"
+                oninput="renderOrders(${trash})">
+
+              <div id="list"></div>
+            `;
+
+            renderOrders(trash);
+          }
+
+          function renderOrders(trash=false){
+            const q=document.getElementById('search')
+              .value.trim().toLowerCase();
+
+            const rows=db.deliveries.filter(x=>
+              x.deleted===trash &&
+              [x.driver,x.restaurant,x.zone,x.phone]
+              .join(' ').toLowerCase().includes(q)
+            );
+
+            document.getElementById('list').innerHTML=
+              rows.map(x=>`
+                <div class="card">
+                  <div class="row">
+                    <b>${escapeText(x.restaurant)}</b>
+                    <b class="green">${money(x.price)}</b>
+                  </div>
+
+                  <p>🛵 ${escapeText(x.driver)}</p>
+                  <p>📍 ${escapeText(x.zone)}</p>
+
+                  <div class="muted">
+                    📞 ${escapeText(x.phone||'بدون رقم')}
+                    <br>
+                    ${new Date(x.date).toLocaleString('ar-LY')}
+                  </div>
+
+                  <button
+                    class="${trash?'success':'danger'}"
+                    onclick="changeOrder('${x.id}')">
+                    ${trash?'استرجاع التوصيلة':'حذف التوصيلة'}
+                  </button>
+                </div>
+              `).join('')||
+              '<p class="muted">لا توجد توصيلات</p>';
+          }
+
+          function changeOrder(id){
+            const x=db.deliveries.find(x=>x.id===id);
+
+            if(!x)return;
+
+            if(!x.deleted&&!confirm('تأكيد حذف التوصيلة؟')){
+              return;
+            }
+
+            const trash=x.deleted;
+            x.deleted=!x.deleted;
+            save();
+            orders(trash);
+          }
+
+          function finance(){
+            const c=calc(active());
+
+            app.innerHTML=`
+              <h2>💰 الحسابات المالية</h2>
+
+              ${card('إجمالي الإيرادات',money(c.total),true)}
+              ${card('عمولة الشركة 20%',money(c.commission))}
+              ${card('عمولة المبرمج 5%',money(c.programmer))}
+              ${card('صافي الشركة 15%',money(c.company),true)}
+              ${card('مستحقات المناديب 80%',money(c.driver))}
+
+              <h2>مستحقات كل مندوب</h2>
+
+              ${db.drivers.map(name=>{
+                const rows=active().filter(x=>x.driver===name);
+                return card(
+                  escapeText(name)+' • '+rows.length+' طلب',
+                  money(calc(rows).driver)
+                );
+              }).join('')}
+
+              <button onclick="exportCSV()">
+                📥 تصدير تقرير CSV
+              </button>
+            `;
+          }
+
+          function settings(){
+            app.innerHTML=`
+              <h2>⚙️ الإدارة</h2>
+
+              <div class="card">
+                <h3>🛵 المناديب</h3>
+                <input id="newDriver" placeholder="اسم المندوب">
+
+                <button onclick="addItem('drivers','newDriver')">
+                  إضافة مندوب
+                </button>
+
+                ${db.drivers.map(x=>
+                  `<p>• ${escapeText(x)}</p>`
+                ).join('')}
+              </div>
+
+              <div class="card">
+                <h3>🍽️ المطاعم</h3>
+
+                <input id="newRestaurant" placeholder="اسم المطعم">
+
+                <button onclick="addItem('restaurants','newRestaurant')">
+                  إضافة مطعم
+                </button>
+
+                ${db.restaurants.map(x=>
+                  `<p>• ${escapeText(x)}</p>`
+                ).join('')}
+              </div>
+
+              <div class="card">
+                <h3>📍 المناطق والأسعار</h3>
+
+                <input id="newZone" placeholder="اسم المنطقة">
+
+                <input id="newPrice" type="number"
+                  min="0.001" step="0.001"
+                  placeholder="السعر بالدينار الليبي">
+
+                <button onclick="addZone()">
+                  إضافة منطقة
+                </button>
+
+                ${db.zones.map(x=>
+                  `<p>${escapeText(x.name)} — ${money(x.price)}</p>`
+                ).join('')}
+              </div>
+
+              <button onclick="orders(true)">
+                🗑️ سلة المحذوفات
+              </button>
+
+              <p class="muted">
+                طلبات دولي • الإصدار 1.0.0
+                <br>البيانات محفوظة على هذا الجهاز فقط.
+              </p>
+            `;
+          }
+
+          function addItem(type,id){
+            const value=document.getElementById(id).value.trim();
+
+            if(!value)return alert('أدخل الاسم');
+
+            if(db[type].includes(value)){
+              return alert('الاسم موجود مسبقاً');
+            }
+
+            db[type].push(value);
+            save();
+            settings();
+          }
+
+          function addZone(){
+            const name=document.getElementById('newZone')
+              .value.trim();
+
+            const price=Math.round(
+              Number(document.getElementById('newPrice').value)*1000
+            );
+
+            if(!name||!Number.isSafeInteger(price)||price<=0){
+              return alert('أدخل المنطقة والسعر الصحيح');
+            }
+
+            if(db.zones.some(x=>x.name===name)){
+              return alert('المنطقة موجودة مسبقاً');
+            }
+
+            db.zones.push({name,price});
+            save();
+            settings();
+          }
+
+          async function exportCSV(){
+            try{
+              const quote=v=>{
+                let s=String(v??'');
+                if(/^[\s]*[=+\-@]/.test(s))s="'"+s;
+                return '"'+s.replace(/"/g,'""')+'"';
+              };
+
+              const data=[
+                [
+                  'المندوب','المطعم','المنطقة','الهاتف',
+                  'السعر','عمولة الشركة','عمولة المبرمج',
+                  'صافي الشركة','صافي المندوب','التاريخ'
+                ],
+                ...active().map(x=>{
+                  const c=calc([x]);
+                  return [
+                    x.driver,x.restaurant,x.zone,x.phone,
+                    (x.price/1000).toFixed(3),
+                    (c.commission/1000).toFixed(3),
+                    (c.programmer/1000).toFixed(3),
+                    (c.company/1000).toFixed(3),
+                    (c.driver/1000).toFixed(3),
+                    x.date
+                  ];
+                })
+              ];
+
+              const csv='\uFEFF'+data.map(
+                row=>row.map(quote).join(',')
+              ).join('\r\n');
+
+              const file=await Filesystem.writeFile({
+                path:'Talabat-Dawly-Report.csv',
+                data:csv,
+                directory:Directory.Cache,
+                encoding:Encoding.UTF8
+              });
+
+              await Share.share({
+                title:'تقرير طلبات دولي',
+                files:[file.uri],
+                dialogTitle:'حفظ أو مشاركة التقرير'
+              });
+
+            }catch(e){
+              alert('تعذر إكمال التصدير أو تم إلغاؤه');
+            }
+          }
+
+          Object.assign(window,{
+            home,
+            addOrder,
+            saveOrder,
+            showPrice,
+            orders,
+            renderOrders,
+            changeOrder,
+            finance,
+            settings,
+            addItem,
+            addZone,
+            exportCSV
+          });
+
+          home();
+          EOF
+
+          npx esbuild source.js --bundle --outfile=www/app.js
+
+      - name: Create Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk \
+            ../Talabat-Dawly.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Talabat-Dawly-Android
+          path: Talabat-Dawly.apk
+          retention-days: 30
